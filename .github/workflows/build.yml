@@ -30,9 +30,8 @@ jobs:
             unzip -o "$ZIP_FILE"
           fi
 
-          # If a nested OmniLimit_Universal folder contains settings.gradle, lift it to root
           if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
-            NESTED_DIR=$(find . -maxdepth 3 -name "settings.gradle" -o -name "settings.gradle.kts" | head -n 1 | xargs -r dirname)
+            NESTED_DIR=$(find . -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1 | xargs -r dirname)
             if [ -n "$NESTED_DIR" ] && [ "$NESTED_DIR" != "." ]; then
               echo "Lifting project from $NESTED_DIR to repo root..."
               cp -rn "$NESTED_DIR"/* . 2>/dev/null || true
@@ -45,33 +44,35 @@ jobs:
       - name: Patch ic_launcher_fg.xml for AAPT2 compatibility
         run: |
           set -e
-          FIXED_XML='<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#00E5FF"
-        android:pathData="M54,16 L68,45 L92,54 L68,63 L54,92 L40,63 L16,54 L40,45 Z" />
-    <path
-        android:fillColor="#FF3D00"
-        android:pathData="M54,39 A15,15 0 1,0 54,69 A15,15 0 1,0 54,39 Z" />
-    <path
-        android:fillColor="#00E676"
-        android:pathData="M54,48 A6,6 0 1,0 54,60 A6,6 0 1,0 54,48 Z" />
-</vector>'
+          cat << 'EOF' > /tmp/ic_launcher_fg.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#00E5FF"
+                  android:pathData="M54,16 L68,45 L92,54 L68,63 L54,92 L40,63 L16,54 L40,45 Z" />
+              <path
+                  android:fillColor="#FF3D00"
+                  android:pathData="M54,39 A15,15 0 1,0 54,69 A15,15 0 1,0 54,39 Z" />
+              <path
+                  android:fillColor="#00E676"
+                  android:pathData="M54,48 A6,6 0 1,0 54,60 A6,6 0 1,0 54,48 Z" />
+          </vector>
+          EOF
 
           FOUND=0
           while IFS= read -r target; do
             echo "Patching $target"
-            printf '%s\n' "$FIXED_XML" > "$target"
+            cp /tmp/ic_launcher_fg.xml "$target"
             FOUND=1
           done < <(find . -path "*/res/drawable/ic_launcher_fg.xml" 2>/dev/null || true)
 
           if [ "$FOUND" -eq 0 ] && [ -d "app/src/main/res/drawable" ]; then
             echo "Creating app/src/main/res/drawable/ic_launcher_fg.xml"
-            printf '%s\n' "$FIXED_XML" > "app/src/main/res/drawable/ic_launcher_fg.xml"
+            cp /tmp/ic_launcher_fg.xml "app/src/main/res/drawable/ic_launcher_fg.xml"
           fi
 
       - name: Ensure gradle.properties has AndroidX flags
